@@ -8,6 +8,7 @@ const config = require('../../../shared/config');
 type VerificationTriggerMethod = 'admin' | 'api' | 'import';
 
 type VerificationWebhookBody = {
+    type: string;
     siteId: string | null;
     amountTriggered: number;
     threshold: number;
@@ -20,6 +21,8 @@ type VerificationWebhookServiceDependencies = {
     };
     logging: {
         info: (message: string) => void;
+        warn: (message: string) => void;
+        error: (message: string) => void;
     };
     request: (url: string, options: unknown) => Promise<unknown>;
 };
@@ -47,15 +50,21 @@ export class VerificationWebhookService {
         threshold: number;
         method: VerificationTriggerMethod;
     }): Promise<void> {
-        const webhookUrl = this.#config.get('hostSettings:verificationTrigger:webhookUrl');
-        const webhookSecret = this.#config.get('hostSettings:verificationTrigger:webhookSecret') || '';
+        const webhookType = this.#config.get('hostSettings:emailVerification:webhookType') || 'not_set_in_config';
+        const webhookUrl = this.#config.get('hostSettings:emailVerification:webhookUrl');
+        const webhookSecret = this.#config.get('hostSettings:emailVerification:webhookSecret') || '';
         const siteId = this.#config.get('hostSettings:siteId') || null;
 
         if (!webhookUrl || typeof webhookUrl !== 'string') {
             return;
         }
 
+        if (!webhookType || typeof webhookType !== 'string') {
+            return;
+        }
+
         const payload: VerificationWebhookBody = {
+            type: webhookType,
             siteId: typeof siteId === 'string' ? siteId : null,
             amountTriggered,
             threshold,
