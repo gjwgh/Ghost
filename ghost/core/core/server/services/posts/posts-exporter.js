@@ -1,5 +1,8 @@
 const nql = require('@tryghost/nql');
 const logging = require('@tryghost/logging');
+const {Readable} = require('stream');
+
+const PAGE_SIZE = 100;
 
 class PostsExporter {
     #models;
@@ -26,34 +29,21 @@ class PostsExporter {
     }
 
     /**
-     *
      * @param {object} options
      * @param {string} [options.filter]
      * @param {string} [options.order]
      * @param {string|number} [options.limit]
+     * @returns {Promise<Readable>} A readable stream of post analytics objects
      */
     async export({filter, order, limit}) {
-        const posts = await this.#models.Post.findPage({
-            filter: filter ?? 'status:published,status:sent',
-            order,
-            limit,
-            withRelated: [
-                'tiers',
-                'tags',
-                'authors',
-                'count.signups',
-                'count.paid_conversions',
-                'count.clicks',
-                'count.positive_feedback',
-                'count.negative_feedback',
-                'email'
-            ]
-        });
+        const start = Date.now();
 
+        // Fetch lookup data upfront (small tables)
         const newsletters = (await this.#models.Newsletter.findAll()).models;
         const labels = (await this.#models.Label.findAll()).models;
         const tiers = (await this.#models.Product.findAll()).models;
 
+        // Compute settings once
         const membersEnabled = this.#settingsHelpers.isMembersEnabled();
         const membersTrackSources = membersEnabled && this.#settingsCache.get('members_track_sources');
         const paidMembersEnabled = membersEnabled && this.#settingsHelpers.arePaidMembersEnabled();
@@ -61,7 +51,126 @@ class PostsExporter {
         const trackClicks = this.#settingsCache.get('email_track_clicks');
         const hasNewslettersWithFeedback = !!newsletters.find(newsletter => newsletter.get('feedback_enabled'));
 
-        const mapped = posts.data.map((post) => {
+        const removeableColumns = this.#getRemoveableColumns({
+            newsletters,
+            membersEnabled,
+            hasNewslettersWithFeedback,
+            trackClicks,
+            trackOpens,
+            membersTrackSources,
+            paidMembersEnabled
+        });
+
+        const context = {
+            newsletters,
+            labels,
+            tiers,
+            membersEnabled,
+            membersTrackSources,
+            paidMembersEnabled,
+            trackOpens,
+            trackClicks,
+            hasNewslettersWithFeedback,
+            removeableColumns
+        };
+
+        // Calculate total number of posts to determine if we need a user-specified limit
+        const userLimit = limit && limit !== 'all' ? parseInt(limit, 10) : null;
+        const pageSize = userLimit ? Math.min(PAGE_SIZE, userLimit) : PAGE_SIZE;
+
+        const postFilter = filter ?? 'status:published,status:sent';
+
+        // eslint-disable-next-line consistent-this
+        const self = this;
+
+        let currentPage = 1;
+        let totalPushed = 0;
+        let finished = false;
+
+        const stream = new Readable({
+            objectMode: true,
+            async read() {
+                if (finished) {
+                    return;
+                }
+
+                try {
+                    const posts = await self.#models.Post.findPage({
+                        filter: postFilter,
+                        order,
+                        limit: pageSize,
+                        page: currentPage,
+                        withRelated: [
+                            'tiers',
+                            'tags',
+                            'authors',
+                            'count.signups',
+                            'count.paid_conversions',
+                            'count.clicks',
+                            'count.positive_feedback',
+                            'count.negative_feedback',
+                            'email'
+                        ]
+                    });
+
+                    if (posts.data.length === 0) {
+                        finished = true;
+                        logging.info(`[PostsExporter] Export complete in ${(Date.now() - start) / 1000}s`);
+                        this.push(null);
+                        return;
+                    }
+
+                    const mapped = self.#mapPosts(posts.data, context);
+
+                    for (const row of mapped) {
+                        this.push(row);
+                        totalPushed++;
+
+                        if (userLimit && totalPushed >= userLimit) {
+                            finished = true;
+                            logging.info(`[PostsExporter] Export complete (limit reached) in ${(Date.now() - start) / 1000}s`);
+                            this.push(null);
+                            return;
+                        }
+                    }
+
+                    // Check if we've reached the last page
+                    if (posts.meta && posts.meta.pagination && currentPage >= posts.meta.pagination.pages) {
+                        finished = true;
+                        logging.info(`[PostsExporter] Export complete in ${(Date.now() - start) / 1000}s`);
+                        this.push(null);
+                        return;
+                    }
+
+                    currentPage++;
+                } catch (err) {
+                    this.destroy(err);
+                }
+            }
+        });
+
+        return stream;
+    }
+
+    /**
+     * @param {Array} posts - Array of post models from a single page
+     * @param {Object} context - Settings and lookup data
+     * @returns {Array} Mapped and cleaned post objects
+     */
+    #mapPosts(posts, context) {
+        const {
+            newsletters,
+            labels,
+            tiers,
+            membersTrackSources,
+            paidMembersEnabled,
+            trackOpens,
+            trackClicks,
+            hasNewslettersWithFeedback,
+            removeableColumns
+        } = context;
+
+        const mapped = posts.map((post) => {
             let email = post.related('email');
 
             // Weird bookshelf thing fix
@@ -103,42 +212,46 @@ class PostsExporter {
             };
         });
 
-        if (mapped.length) {
-            // Limit the amount of removeable columns so the structure is consistent depending on global settings
-            const removeableColumns = [];
-
-            if (newsletters.length <= 1) {
-                removeableColumns.push('newsletter_name');
-            }
-
-            if (!membersEnabled) {
-                removeableColumns.push('email_recipients', 'sends', 'opens', 'clicks', 'feedback_more_like_this', 'feedback_less_like_this');
-            } else if (!hasNewslettersWithFeedback) {
-                removeableColumns.push('feedback_more_like_this', 'feedback_less_like_this');
-            }
-
-            if (membersEnabled && !trackClicks) {
-                removeableColumns.push('clicks');
-            }
-
-            if (membersEnabled && !trackOpens) {
-                removeableColumns.push('opens');
-            }
-
-            if (!membersTrackSources || !membersEnabled) {
-                removeableColumns.push('signups', 'paid_conversions');
-            } else if (!paidMembersEnabled) {
-                removeableColumns.push('paid_conversions');
-            }
-
-            for (const columnToRemove of removeableColumns) {
-                for (const row of mapped) {
-                    delete row[columnToRemove];
-                }
+        for (const columnToRemove of removeableColumns) {
+            for (const row of mapped) {
+                delete row[columnToRemove];
             }
         }
 
         return mapped;
+    }
+
+    /**
+     * Determine which columns should be removed based on site settings
+     */
+    #getRemoveableColumns({newsletters, membersEnabled, hasNewslettersWithFeedback, trackClicks, trackOpens, membersTrackSources, paidMembersEnabled}) {
+        const removeableColumns = [];
+
+        if (newsletters.length <= 1) {
+            removeableColumns.push('newsletter_name');
+        }
+
+        if (!membersEnabled) {
+            removeableColumns.push('email_recipients', 'sends', 'opens', 'clicks', 'feedback_more_like_this', 'feedback_less_like_this');
+        } else if (!hasNewslettersWithFeedback) {
+            removeableColumns.push('feedback_more_like_this', 'feedback_less_like_this');
+        }
+
+        if (membersEnabled && !trackClicks) {
+            removeableColumns.push('clicks');
+        }
+
+        if (membersEnabled && !trackOpens) {
+            removeableColumns.push('opens');
+        }
+
+        if (!membersTrackSources || !membersEnabled) {
+            removeableColumns.push('signups', 'paid_conversions');
+        } else if (!paidMembersEnabled) {
+            removeableColumns.push('paid_conversions');
+        }
+
+        return removeableColumns;
     }
 
     mapPostStatus(status, hasEmail) {

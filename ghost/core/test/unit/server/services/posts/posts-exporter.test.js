@@ -2,6 +2,17 @@ const PostsExporter = require('../../../../../core/server/services/posts/posts-e
 const assert = require('node:assert/strict');
 const {createModelClass, createModel} = require('./utils');
 
+/**
+ * Collect all objects from a readable object-mode stream into an array
+ */
+async function collectStream(stream) {
+    const results = [];
+    for await (const item of stream) {
+        results.push(item);
+    }
+    return results;
+}
+
 class SettingsCache {
     constructor(settings) {
         this.settings = settings;
@@ -115,7 +126,7 @@ describe('PostsExporter', function () {
         });
 
         it('Can export posts', async function () {
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
             assert.equal(posts.length, 1);
 
             // Hides newsletter column
@@ -127,7 +138,7 @@ describe('PostsExporter', function () {
 
         it('Can export posts without an email', async function () {
             post.email = null;
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
             assert.equal(posts.length, 1);
 
             // Hides newsletter column
@@ -148,7 +159,7 @@ describe('PostsExporter', function () {
                 ...post,
                 newsletter_id: models.Newsletter.options.findAll[1].id
             });
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
             assert.equal(posts.length, 2);
 
             // Shows newsletter column
@@ -162,7 +173,7 @@ describe('PostsExporter', function () {
 
         it('Hides feedback columns if feedback disabled for all newsletters', async function () {
             defaultNewsletter.feedback_enabled = false;
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
 
             // Hides feedback columns
             assert.equal(posts[0].feedback_more_like_this, undefined);
@@ -177,7 +188,7 @@ describe('PostsExporter', function () {
             };
             models.Newsletter.options.findAll.push(secondNewsletter);
             post.status = 'draft';
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
 
             // Feedback columns are empty, but present because of global settings (newsletter with feedback enabled)
             assert.equal(posts[0].feedback_more_like_this, null);
@@ -196,7 +207,7 @@ describe('PostsExporter', function () {
 
         it('Hides member related columns if members disabled', async function () {
             settingsHelpers.isMembersEnabled = () => false;
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
             assert.equal(posts[0].email_recipients, undefined);
 
             // No feedback columns
@@ -215,7 +226,7 @@ describe('PostsExporter', function () {
 
         it('Hides clicks if disabled', async function () {
             settingsCache.set('email_track_clicks', false);
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
 
             assert.notEqual(posts[0].email_recipients, undefined);
             assert.notEqual(posts[0].feedback_more_like_this, undefined);
@@ -230,7 +241,7 @@ describe('PostsExporter', function () {
 
         it('Hides opens if disabled', async function () {
             settingsCache.set('email_track_opens', false);
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
 
             assert.notEqual(posts[0].email_recipients, undefined);
             assert.notEqual(posts[0].feedback_more_like_this, undefined);
@@ -245,7 +256,7 @@ describe('PostsExporter', function () {
 
         it('Hides paid member related columns if paid members disabled', async function () {
             settingsHelpers.arePaidMembersEnabled = () => false;
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
 
             assert.notEqual(posts[0].email_recipients, undefined);
             assert.notEqual(posts[0].feedback_more_like_this, undefined);
@@ -265,7 +276,7 @@ describe('PostsExporter', function () {
             delete post.count__positive_feedback;
             delete post.count__negative_feedback;
 
-            const posts = await exporter.export({});
+            const posts = await collectStream(await exporter.export({}));
             assert.equal(posts.length, 1);
 
             assert.equal(posts[0].clicks, 0);

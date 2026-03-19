@@ -88,19 +88,24 @@ const createModelClass = (options = {}) => {
         },
         findPage: async (data) => {
             const all = options.findAll ?? [];
-            const limit = data.limit ?? 15;
+            const limit = data.limit === 'all' ? all.length : (data.limit ?? 15);
             const page = data.page ?? 1;
 
-            const start = (page - 1) * (limit === 'all' ? all.length : limit);
-            const end = limit === 'all' ? all.length : (start + limit);
+            const start = (page - 1) * limit;
+            const end = start + limit;
 
             const pageData = all.slice(start, end);
+            const totalPages = limit > 0 ? Math.ceil(all.length / limit) : 1;
             return Promise.resolve(
                 {
                     data: pageData.map(f => createModel({...f, ...data})),
                     meta: {
-                        page,
-                        limit
+                        pagination: {
+                            page,
+                            limit,
+                            pages: totalPages,
+                            total: all.length
+                        }
                     }
                 }
             );

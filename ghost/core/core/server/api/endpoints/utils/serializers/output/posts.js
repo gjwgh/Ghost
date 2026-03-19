@@ -1,7 +1,48 @@
 const debug = require('@tryghost/debug')('api:endpoints:utils:serializers:output:posts');
 const mappers = require('./mappers');
 const papaparse = require('papaparse');
+const {Transform} = require('stream');
 const tiersService = require('../../../../../services/tiers');
+
+/**
+ * Create a CSV Transform stream that converts post objects to CSV rows
+ * @returns {Transform} Transform stream
+ */
+function createPostCSVTransform() {
+    let isFirstChunk = true;
+    let csvHeaders = null;
+
+    return new Transform({
+        objectMode: true,
+        transform(post, encoding, callback) {
+            try {
+                if (isFirstChunk) {
+                    csvHeaders = Object.keys(post);
+                    const csv = papaparse.unparse({
+                        fields: csvHeaders,
+                        data: [Object.values(post)]
+                    }, {
+                        header: true,
+                        newline: '\r\n'
+                    });
+                    isFirstChunk = false;
+                    callback(null, csv);
+                } else {
+                    const csv = papaparse.unparse({
+                        fields: csvHeaders,
+                        data: [Object.values(post)]
+                    }, {
+                        header: false,
+                        newline: '\r\n'
+                    });
+                    callback(null, '\r\n' + csv.replace(/^\r?\n+/, ''));
+                }
+            } catch (err) {
+                callback(err);
+            }
+        }
+    });
+}
 
 module.exports = {
     async all(models, apiConfig, frame) {
@@ -54,6 +95,29 @@ module.exports = {
     },
 
     exportCSV(models, apiConfig, frame) {
+        debug('exportCSV');
+
+        // CASE: streaming response
+        if (models.data && typeof models.data.pipe === 'function') {
+            frame.response = function streamResponse(req, res, next) {
+                debug('CSV stream response');
+
+                const csvTransform = createPostCSVTransform();
+
+                models.data.on('error', (err) => {
+                    next(err);
+                });
+
+                const datetime = (new Date()).toJSON().substring(0, 10);
+                res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+                res.setHeader('Content-Disposition', `Attachment; filename="post-analytics.${datetime}.csv"`);
+
+                models.data.pipe(csvTransform).pipe(res);
+            };
+            return;
+        }
+
+        // CASE: non-streaming (array data)
         frame.response = papaparse.unparse(models.data);
     },
 
