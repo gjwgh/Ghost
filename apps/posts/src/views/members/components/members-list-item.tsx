@@ -2,6 +2,8 @@ import moment from 'moment-timezone';
 
 import {Member} from '@tryghost/admin-x-framework/api/members';
 import {MemberAvatar} from '@components/member-avatar';
+import {getActiveColumnValue} from '../member-query-params';
+import type {ActiveColumn} from '../member-query-params';
 
 // --- Helpers ---
 
@@ -103,7 +105,7 @@ function MembersListItemOpenRate({
     const isKnown = emailOpenRate !== null && emailOpenRate !== undefined;
     return (
         <div
-            className={`hidden text-sm lg:block ${
+            className={`text-sm ${
                 isKnown ? 'text-foreground' : 'text-muted-foreground'
             }`}
         >
@@ -121,7 +123,7 @@ function MembersListItemLocation({
 
     return (
         <div
-            className={`hidden truncate text-sm lg:block ${
+            className={`truncate text-sm ${
                 location.isKnown ? 'text-foreground' : 'text-muted-foreground'
             }`}
         >
@@ -132,7 +134,7 @@ function MembersListItemLocation({
 
 function MembersListItemCreated({createdAt}: { createdAt: string }) {
     return (
-        <div className="hidden lg:block">
+        <div>
             <div className="text-sm">
                 {moment.utc(createdAt).format('D MMM YYYY')}
             </div>
@@ -143,38 +145,88 @@ function MembersListItemCreated({createdAt}: { createdAt: string }) {
     );
 }
 
+function MembersListItemDynamicColumn({
+    column,
+    member,
+    timezone
+}: {
+    column: ActiveColumn;
+    member: Member;
+    timezone: string;
+}) {
+    const value = getActiveColumnValue(column, member, timezone);
+
+    if (!value) {
+        return (
+            <span className="text-sm text-muted-foreground">-</span>
+        );
+    }
+
+    return (
+        <div className="min-w-0">
+            <div className="truncate text-sm">{value.text}</div>
+            {value.subtext && (
+                <div className="truncate text-xs text-muted-foreground">
+                    {value.subtext}
+                </div>
+            )}
+        </div>
+    );
+}
+
 // --- Main component ---
 
 interface MembersListItemProps {
     item: Member;
-    gridCols: string;
+    activeColumns: ActiveColumn[];
     showEmailOpenRate: boolean;
+    timezone: string;
     onClick: (memberId: string) => void;
 }
 
 function MembersListItem({
     item,
-    gridCols,
+    activeColumns,
     showEmailOpenRate,
+    timezone,
     onClick,
     ...props
 }: MembersListItemProps &
-    Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick'>) {
+    Omit<React.HTMLAttributes<HTMLTableRowElement>, 'onClick'>) {
     return (
-        <div
+        <tr
             {...props}
-            className={`hover:bg-muted/50 grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_7rem] items-center gap-2 border-b px-4 py-3 lg:gap-4 ${gridCols}`}
+            className="hover:bg-muted/50 cursor-pointer border-b"
             data-testid="members-list-item"
             onClick={() => onClick(item.id)}
         >
-            <MembersListItemName item={item} />
-            <MembersListItemStatus status={item.status} tiers={item.tiers} />
+            <td className="px-4 py-3">
+                <MembersListItemName item={item} />
+            </td>
+            <td className="px-4 py-3">
+                <MembersListItemStatus status={item.status} tiers={item.tiers} />
+            </td>
             {showEmailOpenRate && (
-                <MembersListItemOpenRate emailOpenRate={item.email_open_rate} />
+                <td className="hidden px-4 py-3 lg:table-cell">
+                    <MembersListItemOpenRate emailOpenRate={item.email_open_rate} />
+                </td>
             )}
-            <MembersListItemLocation geolocation={item.geolocation} />
-            <MembersListItemCreated createdAt={item.created_at} />
-        </div>
+            <td className="hidden px-4 py-3 lg:table-cell">
+                <MembersListItemLocation geolocation={item.geolocation} />
+            </td>
+            <td className="hidden px-4 py-3 lg:table-cell">
+                <MembersListItemCreated createdAt={item.created_at} />
+            </td>
+            {activeColumns.map(col => (
+                <td key={col.key} className="hidden px-4 py-3 lg:table-cell">
+                    <MembersListItemDynamicColumn
+                        column={col}
+                        member={item}
+                        timezone={timezone}
+                    />
+                </td>
+            ))}
+        </tr>
     );
 }
 
@@ -184,5 +236,6 @@ export {
     MembersListItemStatus,
     MembersListItemOpenRate,
     MembersListItemLocation,
-    MembersListItemCreated
+    MembersListItemCreated,
+    MembersListItemDynamicColumn
 };
