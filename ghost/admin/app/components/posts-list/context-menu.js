@@ -2,6 +2,7 @@ import AddPostTagsModal from './modals/add-tag';
 import Component from '@glimmer/component';
 import DeletePostsModal from './modals/delete-posts';
 import EditPostsAccessModal from './modals/edit-posts-access';
+import ManageGiftLinkModal from './modals/manage-gift-link';
 import UnpublishPostsModal from './modals/unpublish-posts';
 import UnschedulePostsModal from './modals/unschedule-posts';
 import copyTextToClipboard from 'ghost-admin/utils/copy-text-to-clipboard';
@@ -94,6 +95,13 @@ export default class PostsContextMenu extends Component {
     @action
     async copyPreviewLink() {
         this.menu.performTask(this.copyPreviewLinkTask);
+    }
+
+    @action
+    async manageGiftLink() {
+        this.menu.openModal(ManageGiftLinkModal, {
+            post: this.selectionList.first
+        });
     }
 
     @action
@@ -493,5 +501,11 @@ export default class PostsContextMenu extends Component {
 
     get canCopySelection() {
         return this.selectionList.availableModels.length === 1;
+    }
+
+    get canManageGiftLink() {
+        return this.selectionList.isSingle
+            && this.selectionList.first?.status === 'published'
+            && this.selectionList.first?.visibility !== 'public';
     }
 }

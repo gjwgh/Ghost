@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const urlUtils = require('../../../shared/url-utils');
 const models = require('../../models');
 const getPostServiceInstance = require('../../services/posts/posts-service-instance');
@@ -329,6 +330,56 @@ const controller = {
         },
         async query(frame) {
             return postsService.copyPost(frame);
+        }
+    },
+
+    generateGiftLink: {
+        headers: {
+            cacheInvalidate: false
+        },
+        options: [
+            'id'
+        ],
+        validation: {
+            options: {
+                id: {
+                    required: true
+                }
+            }
+        },
+        permissions: {
+            method: 'edit'
+        },
+        async query(frame) {
+            const model = await models.Post.findOne({id: frame.options.id}, {require: true});
+            if (!model.get('gift_uuid')) {
+                await model.save({gift_uuid: crypto.randomUUID()}, {patch: true});
+            }
+            return model;
+        }
+    },
+
+    resetGiftLink: {
+        headers: {
+            cacheInvalidate: false
+        },
+        options: [
+            'id'
+        ],
+        validation: {
+            options: {
+                id: {
+                    required: true
+                }
+            }
+        },
+        permissions: {
+            method: 'edit'
+        },
+        async query(frame) {
+            const model = await models.Post.findOne({id: frame.options.id}, {require: true});
+            await model.save({gift_uuid: crypto.randomUUID()}, {patch: true});
+            return model;
         }
     }
 };

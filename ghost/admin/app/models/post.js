@@ -113,6 +113,7 @@ export default Model.extend(Comparable, ValidationEngine, {
     updatedAtUTC: attr('moment-utc'),
     url: attr('string'),
     uuid: attr('string'),
+    giftUuid: attr('string'),
     emailSegment: attr('members-segment-string', {defaultValue: null}),
     emailOnly: attr('boolean', {defaultValue: false}),
 
@@ -237,6 +238,13 @@ export default Model.extend(Comparable, ValidationEngine, {
             return '';
         }
         return this.get('ghostPaths.url').join(blogUrl, previewKeyword, uuid);
+    }),
+
+    giftUrl: computed('url', 'giftUuid', function () {
+        if (!this.url || !this.giftUuid) {
+            return '';
+        }
+        return `${this.url}?gft=${this.giftUuid}`;
     }),
 
     isFeedbackEnabledForEmail: computed.reads('email.feedbackEnabled'),

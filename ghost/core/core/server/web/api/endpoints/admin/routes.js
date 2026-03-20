@@ -40,6 +40,8 @@ module.exports = function apiRoutes() {
     router.put('/posts/:id', mw.authAdminApi, http(api.posts.edit));
     router.del('/posts/:id', mw.authAdminApi, http(api.posts.destroy));
     router.post('/posts/:id/copy', mw.authAdminApi, http(api.posts.copy));
+    router.post('/posts/:id/gift-link', mw.authAdminApi, http(api.posts.generateGiftLink));
+    router.put('/posts/:id/gift-link', mw.authAdminApi, http(api.posts.resetGiftLink));
 
     router.get('/mentions', mw.authAdminApi, http(api.mentions.browse));
 

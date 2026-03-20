@@ -1,0 +1,42 @@
+<div class="modal-content" data-test-modal="manage-gift-link" {{did-insert this.setup}}>
+    <header class="modal-header">
+        <h1>Gift link</h1>
+    </header>
+    <button type="button" class="close" title="Close" {{on "click" (fn @close false)}} data-test-button="close">{{svg-jar "close"}}<span class="hidden">Close</span></button>
+
+    <div class="modal-body">
+        {{#if this.isLoading}}
+            <p>Generating gift link…</p>
+        {{else}}
+            <p>Share this link to give anyone free access to this post.</p>
+
+            <div class="gh-gift-link-url" style="background: var(--whitegrey); border-radius: 4px; padding: 8px 12px; font-family: monospace; font-size: 1.3rem; word-break: break-all; margin-top: 12px;">
+                {{this.giftUrl}}
+            </div>
+
+            {{#if this.showResetConfirm}}
+                <p class="red" style="margin-top: 12px;">Once reset, old links will no longer grant free access.</p>
+            {{/if}}
+        {{/if}}
+    </div>
+
+    {{#unless this.isLoading}}
+        <div class="modal-footer">
+            {{#if this.showResetConfirm}}
+                <button class="gh-btn" type="button" {{on "click" this.cancelReset}} data-test-button="cancel-reset"><span>Cancel</span></button>
+                <GhTaskButton
+                    @buttonText="Confirm"
+                    @runningText="Resetting"
+                    @task={{this.confirmReset}}
+                    @class="gh-btn gh-btn-red gh-btn-icon"
+                    data-test-button="confirm-reset"
+                />
+            {{else}}
+                <button class="gh-btn" type="button" {{on "click" this.showReset}} data-test-button="reset"><span>Reset</span></button>
+                <button class="gh-btn gh-btn-black" type="button" {{on "click" this.copyGiftLink}} data-test-button="copy-gift-link">
+                    <span>{{if this.copied "Copied!" "Copy link"}}</span>
+                </button>
+            {{/if}}
+        </div>
+    {{/unless}}
+</div>

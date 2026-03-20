@@ -108,6 +108,9 @@ module.exports = function setupSiteApp(routerConfig) {
     // Global handling for member session, ensures a member is logged in to the frontend
     siteApp.use(membersService.middleware.loadMemberSession);
 
+    // Gift link middleware - validates ?gft= param and injects synthetic member for content access
+    siteApp.use(require('./middleware/gift-link'));
+
     // Theme middleware
     // This should happen AFTER any shared assets are served, as it only changes things to do with templates
     siteApp.use(themeMiddleware);
