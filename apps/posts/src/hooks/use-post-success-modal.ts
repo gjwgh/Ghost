@@ -1,6 +1,7 @@
 import React from 'react';
 import {Post, useBrowsePosts} from '@tryghost/admin-x-framework/api/posts';
 import {useEffect, useMemo, useState} from 'react';
+import {useGiftLink} from '@src/hooks/use-gift-link';
 import {useGlobalData} from '@src/providers/post-analytics-context';
 
 interface PublishedPostData {
@@ -44,6 +45,9 @@ export const usePostSuccessModal = () => {
     });
 
     const post = postResponse?.posts?.[0] as ExtendedPost | undefined;
+
+    const isGiftable = !!post && post.visibility !== 'public' && post.status === 'published';
+    const {giftURL} = useGiftLink(post?.id, post?.url, isGiftable);
 
     // Helper functions for formatting
     const formatSubscriberCount = (count: number) => {
@@ -136,6 +140,7 @@ export const usePostSuccessModal = () => {
             },
             emailOnly: post.email_only,
             postURL: post.url || '',
+            giftURL: isGiftable ? giftURL : undefined,
             primaryTitle: 'Boom! It\'s out there.',
             secondaryTitle: showPostCount && postCount ?
                 `That's ${postCount.toLocaleString()} post${postCount !== 1 ? 's' : ''} published.` :
@@ -149,7 +154,7 @@ export const usePostSuccessModal = () => {
             author: getAuthorsText(post.authors),
             onClose: handleClose
         };
-    }, [post, isModalOpen, postCount, site?.title]);
+    }, [post, isModalOpen, postCount, site?.title, giftURL, isGiftable]);
 
     useEffect(() => {
         const checkForPublishedPost = () => {

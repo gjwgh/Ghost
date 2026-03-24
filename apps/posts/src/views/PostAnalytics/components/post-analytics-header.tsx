@@ -34,6 +34,7 @@ import {
 import {Post, useGlobalData} from '@src/providers/post-analytics-context';
 import {getSiteTimezone} from '@src/utils/get-site-timezone';
 import {hasBeenEmailed, isEmailOnly, isPublishedAndEmailed, isPublishedOnly, useActiveVisitors, useNavigate} from '@tryghost/admin-x-framework';
+import {useGiftLink} from '@src/hooks/use-gift-link';
 import {useAppContext} from '@src/providers/posts-app-context';
 import {useDeletePost} from '@tryghost/admin-x-framework/api/posts';
 import {useHandleError} from '@tryghost/admin-x-framework/hooks';
@@ -54,6 +55,9 @@ const PostAnalyticsHeader:React.FC<PostAnalyticsHeaderProps> = ({
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isShareOpen, setIsShareOpen] = useState(false);
     const {settings, site, statsConfig, post, isPostLoading, postId} = useGlobalData();
+
+    const isGiftable = !!post && post.visibility !== 'public' && post.status === 'published';
+    const {giftURL} = useGiftLink(postId, post?.url, isGiftable);
 
     const siteTimezone = getSiteTimezone(settings);
 
@@ -163,6 +167,7 @@ const PostAnalyticsHeader:React.FC<PostAnalyticsHeaderProps> = ({
                                             description=''
                                             faviconURL={site?.icon || ''}
                                             featureImageURL={post?.feature_image}
+                                            giftURL={isGiftable ? giftURL : undefined}
                                             open={isShareOpen}
                                             postExcerpt={post?.excerpt || ''}
                                             postTitle={post?.title}

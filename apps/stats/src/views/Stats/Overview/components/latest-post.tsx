@@ -4,6 +4,7 @@ import {Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty
 import {Post, getPostMetricsToDisplay} from '@tryghost/admin-x-framework';
 import {getPostDestination} from '@src/utils/url-helpers';
 import {useAppContext, useNavigate} from '@tryghost/admin-x-framework';
+import {useGiftLink} from '@hooks/use-gift-link';
 import {useGlobalData} from '@src/providers/global-data-provider';
 
 // Import the interface from the hook
@@ -31,6 +32,9 @@ const LatestPost: React.FC<LatestPostProps> = ({
     const navigate = useNavigate();
     const [isShareOpen, setIsShareOpen] = useState(false);
     const {site, settings} = useGlobalData();
+
+    const isGiftable = !!latestPostStats && latestPostStats.visibility !== 'public' && latestPostStats.status === 'published';
+    const {giftURL} = useGiftLink(latestPostStats?.id, latestPostStats?.url, isGiftable);
     const {appSettings} = useAppContext();
     const {
         emailTrackClicks: emailTrackClicksEnabled,
@@ -131,6 +135,7 @@ const LatestPost: React.FC<LatestPostProps> = ({
                                             description=''
                                             faviconURL={site.icon || ''}
                                             featureImageURL={latestPostStats.feature_image || ''}
+                                            giftURL={isGiftable ? giftURL : undefined}
                                             open={isShareOpen}
                                             postExcerpt={latestPostStats.excerpt || ''}
                                             postTitle={latestPostStats.title}

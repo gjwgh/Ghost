@@ -24,6 +24,7 @@ export interface LatestPostWithStats {
     excerpt?: string;
     email_only?: boolean;
     status?: string;
+    visibility?: string;
     email?: {
         opened_count: number;
         email_count: number;
@@ -97,6 +98,7 @@ export const useLatestPostStats = () => {
             excerpt: extendedPost.excerpt || '',
             email_only: extendedPost.email_only || false,
             status: extendedPost.status,
+            visibility: extendedPost.visibility,
             email: extendedPost.email,
             count: extendedPost.count,
             authors: extendedPost.authors || [],

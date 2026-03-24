@@ -2,12 +2,13 @@ import {H3} from '@/components/layout/heading';
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import {Check, Link, X} from 'lucide-react';
+import {Check, Gift, Link, X} from 'lucide-react';
 import React, {useState} from 'react';
 
 interface PostShareModalProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root> {
     emailOnly?: boolean;
     postURL?: string;
+    giftURL?: string;
     primaryTitle?: string;
     secondaryTitle?: string;
     description?: React.ReactNode;
@@ -24,6 +25,7 @@ interface PostShareModalProps extends React.ComponentPropsWithoutRef<typeof Dial
 const PostShareModal: React.FC<PostShareModalProps> = (
     {emailOnly = false,
         postURL = '',
+        giftURL = '',
         primaryTitle = 'Your post is published.',
         secondaryTitle = 'Spread the word!',
         description = '',
@@ -37,13 +39,23 @@ const PostShareModal: React.FC<PostShareModalProps> = (
         children,
         ...props}) => {
     const [isCopied, setIsCopied] = useState(false);
+    const [isGiftCopied, setIsGiftCopied] = useState(false);
 
     const handleCopyLink = async () => {
         try {
             await navigator.clipboard.writeText(postURL);
             setIsCopied(true);
-            // Reset the copied state after 2 seconds
             setTimeout(() => setIsCopied(false), 2000);
+        } catch {
+            // Could add toast notification for copy failure
+        }
+    };
+
+    const handleCopyGiftLink = async () => {
+        try {
+            await navigator.clipboard.writeText(giftURL);
+            setIsGiftCopied(true);
+            setTimeout(() => setIsGiftCopied(false), 2000);
         } catch {
             // Could add toast notification for copy failure
         }
@@ -58,7 +70,7 @@ const PostShareModal: React.FC<PostShareModalProps> = (
             <DialogTrigger className="cursor-pointer" asChild>
                 {children}
             </DialogTrigger>
-            <DialogContent className='max-h-[calc(100vh-16vmin)] max-w-[540px] overflow-y-auto p-8'>
+            <DialogContent className='max-h-[calc(100vh-16vmin)] max-w-[620px]! overflow-y-auto p-8'>
                 <div className='sticky top-0 ml-auto size-0'>
                     <Button className='[&_svg]:size-6! absolute -right-5 -top-5 cursor-pointer p-2 text-muted-foreground hover:text-foreground' size='lg' variant='link' onClick={onClose}><X size={24} strokeWidth={1} /></Button>
                 </div>
@@ -117,15 +129,29 @@ const PostShareModal: React.FC<PostShareModalProps> = (
                                     <svg fill="none" viewBox="0 0 16 16"><g clipPath="url(#social-linkedin_svg__clip0_537_833)"><path className="social-linkedin_svg__linkedin" clipRule="evenodd" d="M1.778 16h12.444c.982 0 1.778-.796 1.778-1.778V1.778C16 .796 15.204 0 14.222 0H1.778C.796 0 0 .796 0 1.778v12.444C0 15.204.796 16 1.778 16z" fill="#007ebb" fillRule="evenodd"></path><path clipRule="evenodd" d="M13.778 13.778h-2.374V9.734c0-1.109-.421-1.729-1.299-1.729-.955 0-1.453.645-1.453 1.729v4.044H6.363V6.074h2.289v1.038s.688-1.273 2.322-1.273c1.634 0 2.804.997 2.804 3.061v4.878zM3.634 5.065c-.78 0-1.411-.636-1.411-1.421s.631-1.422 1.41-1.422c.78 0 1.411.637 1.411 1.422 0 .785-.631 1.421-1.41 1.421zm-1.182 8.713h2.386V6.074H2.452v7.704z" fill="#fff" fillRule="evenodd"></path></g><defs><clipPath id="social-linkedin_svg__clip0_537_833"><path d="M0 0h16v16H0z" fill="#fff"></path></clipPath></defs></svg>
                                 </a>
                             </div>
-                            <Button
-                                className='ml-0! grow cursor-pointer'
-                                disabled={!postURL}
-                                type="button"
-                                onClick={handleCopyLink}
-                            >
-                                {isCopied ? <Check /> : <Link />}
-                                {isCopied ? 'Copied!' : 'Copy link'}
-                            </Button>
+                            <div className='flex grow gap-2'>
+                                <Button
+                                    className='ml-0! grow cursor-pointer'
+                                    disabled={!postURL}
+                                    type="button"
+                                    onClick={handleCopyLink}
+                                >
+                                    {isCopied ? <Check /> : <Link />}
+                                    {isCopied ? 'Copied!' : 'Copy link'}
+                                </Button>
+                                {giftURL &&
+                                    <Button
+                                        className='grow cursor-pointer'
+                                        disabled={!giftURL}
+                                        type="button"
+                                        variant='outline'
+                                        onClick={handleCopyGiftLink}
+                                    >
+                                        {isGiftCopied ? <Check /> : <Gift />}
+                                        {isGiftCopied ? 'Copied!' : 'Copy gift link'}
+                                    </Button>
+                                }
+                            </div>
                         </>
                     }
 
