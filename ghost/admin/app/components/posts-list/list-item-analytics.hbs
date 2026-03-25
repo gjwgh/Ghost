@@ -165,6 +165,15 @@
         </LinkTo>
     {{/if}}
 
+    {{!-- Share button --}}
+    {{#if @post.isPublished}}
+        <div class="gh-list-data gh-post-list-button" data-ignore-select>
+            <button type="button" style="background: #15171a; color: white; border: none; border-radius: 5px; padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px; height: 34px;" data-ignore-select {{on "click" this.openShareModal}}>
+                {{svg-jar "share"}} Share
+            </button>
+        </div>
+    {{/if}}
+
     {{!-- Metrics columns wrapper --}}
     <div class="gh-post-list-analytics-right">
         <div class="gh-post-list-metrics-container">

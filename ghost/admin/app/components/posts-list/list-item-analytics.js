@@ -1,4 +1,5 @@
 import Component from '@glimmer/component';
+import SharePostModal from './modals/share-post';
 import {action} from '@ember/object';
 import {formatPostTime} from 'ghost-admin/helpers/gh-format-post-time';
 import {inject} from 'ghost-admin/decorators/inject';
@@ -8,6 +9,7 @@ import {tracked} from '@glimmer/tracking';
 export default class PostsListItemClicks extends Component {
     @service feature;
     @service membersUtils;
+    @service modals;
     @service session;
     @service settings;
     @service postAnalytics;
@@ -84,5 +86,14 @@ export default class PostsListItemClicks extends Component {
     @action
     mouseLeave() {
         this.isHovered = false;
+    }
+
+    @action
+    openShareModal(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.modals.open(SharePostModal, {
+            post: this.post
+        });
     }
 }

@@ -186,6 +186,14 @@
                                 {{svg-jar "arrow-right" class="arrow-right"}}
                             </li>
                         {{/if}}
+                        {{#if this.canGift}}
+                            <li class="nav-list-item">
+                                <button type="button" {{action "showSubview" "gift-link"}} data-test-button="gift-link">
+                                    <span>{{svg-jar "gift"}} Gift link</span>
+                                </button>
+                                {{svg-jar "arrow-right" class="arrow-right"}}
+                            </li>
+                        {{/if}}
                         <li class="nav-list-item">
                             <button type="button" {{action "showSubview" "codeinjection"}} data-test-button="codeinjection">
                                 <span>{{svg-jar "brackets"}} Code injection</span>
@@ -840,6 +848,42 @@
                                     <GhErrorMessage @errors={{this.post.errors}} @property="codeinjectionFoot" data-test-error="codeinjection-foot" />
                                 </GhFormGroup>
                             </form>
+                        </div>
+                    {{/if}}
+
+                    {{#if (eq this.subview "gift-link")}}
+                        <div class="settings-menu-header subview">
+                            <button aria-label="Close gift link panel" class="back settings-menu-header-action" data-test-button="close-psm-subview" type="button" {{action "closeSubview"}}>{{svg-jar "arrow-left"}}<span class="hidden">Back</span></button>
+                            <h4>Gift link</h4>
+                            <div style="width:23px;"></div>
+                        </div>
+
+                        <div class="settings-menu-content" {{did-insert this.setupGiftLink}}>
+                            {{#if this.giftLinkLoading}}
+                                <p>Generating gift link…</p>
+                            {{else}}
+                                <p>Share this link to give anyone free access to this post.</p>
+
+                                <div style="background: var(--whitegrey); border-radius: 4px; padding: 8px 12px; font-family: monospace; font-size: 1.3rem; word-break: break-all; margin-top: 12px;">
+                                    {{this.giftLinkUrl}}
+                                </div>
+
+                                {{#if this.giftLinkResetConfirm}}
+                                    <p class="red" style="margin-top: 12px;">Once reset, old links will no longer grant free access.</p>
+                                {{/if}}
+
+                                <div style="margin-top: 16px; display: flex; gap: 8px;">
+                                    {{#if this.giftLinkResetConfirm}}
+                                        <button class="gh-btn" type="button" {{on "click" this.cancelGiftLinkReset}} data-test-button="cancel-gift-reset"><span>Cancel</span></button>
+                                        <button class="gh-btn gh-btn-red" type="button" {{on "click" this.confirmGiftLinkReset}} data-test-button="confirm-gift-reset"><span>Confirm</span></button>
+                                    {{else}}
+                                        <button class="gh-btn" type="button" {{on "click" this.showGiftLinkReset}} data-test-button="reset-gift-link"><span>Reset</span></button>
+                                        <button class="gh-btn gh-btn-black" type="button" {{on "click" this.copyGiftLink}} data-test-button="copy-gift-link">
+                                            <span>{{if this.giftLinkCopied "Copied!" "Copy link"}}</span>
+                                        </button>
+                                    {{/if}}
+                                </div>
+                            {{/if}}
                         </div>
                     {{/if}}
             </div>

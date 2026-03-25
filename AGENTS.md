@@ -1,6 +1,6 @@
-# AGENTS.md
+# CLAUDE.md
 
-This file provides guidance to AI Agents when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Package Manager
 
@@ -36,7 +36,7 @@ Two categories of apps:
 
 ### e2e/ - End-to-end tests
 - Playwright-based E2E tests with Docker container isolation
-- See `e2e/CLAUDE.md` for detailed testing guidance
+- See `e2e/AGENTS.md` for detailed testing guidance
 
 ## Common Commands
 
@@ -267,5 +267,5 @@ yarn nx reset                  # Reset Nx cache
 ```
 
 ### Test Issues
-- **E2E failures:** Check `e2e/CLAUDE.md` for debugging tips
+- **E2E failures:** Check `e2e/AGENTS.md` for debugging tips
 - **Docker issues:** `yarn docker:clean && yarn docker:build`

@@ -1098,6 +1098,11 @@
     right: 24px;
 }
 
+.modal-post-success .gh-share-btn-grow {
+    width: 100%;
+    flex-grow: 1;
+}
+
 @media (max-width: 500px) {
     .modal-post-success .modal-header h1 {
         font-size: 2.4rem;

@@ -1,6 +1,7 @@
 import Component from '@ember/component';
 import boundOneWay from 'ghost-admin/utils/bound-one-way';
 import classic from 'ember-classic-decorator';
+import copyTextToClipboard from 'ghost-admin/utils/copy-text-to-clipboard';
 import moment from 'moment-timezone';
 import {action, computed} from '@ember/object';
 import {alias, or} from '@ember/object/computed';
@@ -26,6 +27,10 @@ export default class GhPostSettingsMenu extends Component {
     @inject config;
 
     @tracked showPostHistory = false;
+    @tracked giftLinkUrl = '';
+    @tracked giftLinkCopied = false;
+    @tracked giftLinkLoading = true;
+    @tracked giftLinkResetConfirm = false;
 
     post = null;
     isViewingSubview = false;
@@ -173,6 +178,10 @@ export default class GhPostSettingsMenu extends Component {
         return !this.themeManagement.activeTheme.hasPageBuilderFeature('show_title_and_feature_image');
     }
 
+    get canGift() {
+        return this.post.isPublished && this.post.visibility !== 'public' && !this.post.isPage;
+    }
+
     willDestroyElement() {
         super.willDestroyElement(...arguments);
 
@@ -190,6 +199,12 @@ export default class GhPostSettingsMenu extends Component {
 
     @action
     showSubview(subview) {
+        // Reset gift link state when switching subviews
+        this.giftLinkUrl = '';
+        this.giftLinkCopied = false;
+        this.giftLinkLoading = true;
+        this.giftLinkResetConfirm = false;
+
         this.set('isViewingSubview', true);
         this.set('subview', subview);
     }
@@ -245,6 +260,54 @@ export default class GhPostSettingsMenu extends Component {
     @action
     closePostHistory() {
         this.showPostHistory = false;
+    }
+
+    @action
+    async setupGiftLink() {
+        try {
+            if (!this.post.giftUuid) {
+                const url = this.ghostPaths.url.api(`posts/${this.post.id}/gift-link`);
+                const result = await this.ajax.post(url);
+                this.post.set('giftUuid', result.posts[0].gift_uuid);
+            }
+            this.giftLinkUrl = this.post.giftUrl;
+        } catch (e) {
+            this.notifications.showAPIError(e, {key: 'gift-link.generate'});
+        } finally {
+            this.giftLinkLoading = false;
+        }
+    }
+
+    @action
+    async copyGiftLink() {
+        copyTextToClipboard(this.giftLinkUrl);
+        this.giftLinkCopied = true;
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        this.giftLinkCopied = false;
+    }
+
+    @action
+    showGiftLinkReset() {
+        this.giftLinkResetConfirm = true;
+    }
+
+    @action
+    cancelGiftLinkReset() {
+        this.giftLinkResetConfirm = false;
+    }
+
+    @action
+    async confirmGiftLinkReset() {
+        try {
+            const url = this.ghostPaths.url.api(`posts/${this.post.id}/gift-link`);
+            const result = await this.ajax.put(url);
+            this.post.set('giftUuid', result.posts[0].gift_uuid);
+            this.giftLinkUrl = this.post.giftUrl;
+            this.giftLinkResetConfirm = false;
+            this.notifications.showNotification('Gift link reset', {type: 'success'});
+        } catch (e) {
+            this.notifications.showAPIError(e, {key: 'gift-link.reset'});
+        }
     }
 
     /**
